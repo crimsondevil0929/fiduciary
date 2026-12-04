@@ -652,6 +652,453 @@ document.getElementById("conform-form").addEventListener("submit", function (eve
 """
 
 
+def _arms() -> dict[str, Any]:
+    """1.23.0: what the /meter/ and /proof/ guides show, recorded from the frozen sample files
+    by ``scripts/record_arms.py``."""
+    from importlib.resources import files
+
+    data: dict[str, Any] = json.loads((files("fiduciary.report") / "arms.json").read_text("utf-8"))
+    return data
+
+
+def _usd(cents: int) -> str:
+    return f"USD {cents // 100:,}.{cents % 100:02d}"
+
+
+_WORDS: Final = {
+    "confirmed": "confirmed",
+    "assumed": "assumed",
+    "contradicted": "contradicted",
+    "not_billable": "not billable",
+    "unmatched": "not in the export",
+}
+"""Each meter verdict, as the guide says it."""
+
+
+def _meter_guide() -> Mapping[str, Any]:
+    """1.23.0: the outcome meter, on the synthetic Zendesk month in ``vectors/meter``."""
+    meter = _arms()["meter"]
+    totals = meter["totals"]
+    keys = meter["keys"]
+    by_verdict = totals["by_verdict"]
+    share = totals["disputed_share_bp"]
+    verdict_rows = [
+        [_WORDS[name], str(by_verdict[name]["lines"]), _usd(by_verdict[name]["cents"])]
+        for name in ("confirmed", "contradicted", "not_billable", "unmatched", "assumed")
+    ]
+    verdict_rows.append(["All billed lines", str(totals["lines"]), _usd(totals["billed_cents"])])
+    line_rows = [[d["line"], _WORDS[d["verdict"]], d["why"]] for d in meter["disputed"]]
+    priced = meter["priced"]
+    overcharge = totals["overcharge_cents"]
+    sections: list[dict[str, Any]] = [
+        {
+            "h2": "The bill it checks",
+            "p": [
+                "More AI support vendors now bill per outcome: a fee for each conversation the "
+                "AI agent resolved, instead of a fee per seat. The vendor counts the outcomes "
+                "and sends the invoice. The buyer has the same conversations in their own "
+                "helpdesk, and the contract says what counts. Nobody holds the two side by "
+                "side, line by line, before the invoice is paid.",
+                "fiduciary meter does that. It reads the invoice export, the helpdesk's "
+                "conversations and events, and the contract's terms, all as files on your "
+                "machine. Each billed line gets a verdict and the reasons for it. The result "
+                "is a statement signed with the buyer's key, which anyone can check against "
+                "the same files, and which an auditor or the vendor can countersign without "
+                "changing a byte of it.",
+            ],
+            "ul": [
+                "Contradicted. The records show the outcome did not hold: the ticket was "
+                "reopened, refunded or escalated, or the same customer came back, within the "
+                "window the contract sets.",
+                "Not billable. The contract does not bill that kind of outcome, the line bills "
+                "a conversation a second time, the export records a different outcome or none, "
+                "or the line falls outside the contract period.",
+                "Not in the export. The invoice bills a conversation the helpdesk has no "
+                "record of.",
+                "Confirmed. The records support the line. It is still marked when it bills "
+                "more than the contract price.",
+            ],
+        },
+        {
+            "h2": "A sample month, checked",
+            "p": [
+                "The sample is a made-up October 2026 for a Zendesk AI agent, built from a "
+                "fixed seed in the shape of Zendesk's exports, so every number below comes out "
+                f"the same on any machine. Of {_usd(totals['billed_cents'])} billed, the records "
+                f"support {_usd(totals['supported_cents'])}. That leaves "
+                f"{_usd(totals['disputed_cents'])} in dispute, {share // 100}.{share % 100:02d}% "
+                f"of the bill. {_usd(overcharge)} of it is {len(priced)} confirmed lines "
+                "billed at USD 2.00 against a contract price of USD 1.50. The invoice total "
+                "matches the sum of its lines, so the dispute is in the lines, not the sum.",
+            ],
+            "table": {
+                "headers": ["Verdict", "Lines", "Billed"],
+                "rows": verdict_rows,
+                "numeric": [1, 2],
+            },
+        },
+        {
+            "h2": "Every line in dispute, and why",
+            "p": [
+                "Each reason is the meter's own words from the signed statement, with the "
+                "window the contract allows."
+            ],
+            "table": {"headers": ["Line", "Verdict", "Why"], "rows": line_rows, "nowrap": [0, 1]},
+        },
+        {
+            "h2": "Check the statement yourself",
+            "code": [
+                "pip install interlock-fiduciary",
+                "git clone https://github.com/crimsondevil0929/fiduciary && cd fiduciary",
+                "fiduciary meter verify vectors/meter/statement.json \\",
+                "  --inputs vectors/meter/inputs \\",
+                f"  --key {keys['buyer']} \\",
+                f"  --cosigner auditor={keys['auditor']}",
+            ],
+            "p": [
+                "The command checks the signature against the buyer's key, checks that each "
+                "input file is the one the statement was built from, rebuilds every line and "
+                "total from those files, and checks the auditor's counter-signature. A changed "
+                "event, a changed price or a line edited to read confirmed each fail it.",
+                "The check page below runs the parts a browser can: the signatures, the input "
+                "files' digests, and that every verdict follows from its reasons and every "
+                "total from the lines. Rebuilding each line from the records needs the command.",
+            ],
+        },
+        {
+            "h2": "Run it on your own bill",
+            "code": [
+                "fiduciary meter preset zendesk --out bill",
+                "# put the exports bill/ZENDESK.md lists into bill/, then",
+                "fiduciary meter check bill",
+                "fiduciary meter keygen --out buyer.key",
+                "fiduciary meter run bill --key buyer.key --out statement",
+                "fiduciary meter packet statement/statement.json --inputs bill \\",
+                "  --out dispute-packet.zip",
+            ],
+            "p": [
+                "check reads every file and says how each column was understood, before "
+                "anything is judged. run writes the statement, a CSV of every line, and a "
+                "dispute summary. packet bundles what a vendor or an auditor needs to check "
+                "it. For a screen instead of a terminal, fiduciary meter ui serves one on "
+                "your own machine.",
+            ],
+        },
+        {
+            "h2": "What it does not do",
+            "ul": [
+                "Judge quality. A verdict says whether the records support the bill under "
+                "the contract's terms, not whether the AI's answer was good.",
+                "See past your exports. A check the files cannot support is listed in the "
+                "statement as not done. In the sample, the conversations have no column "
+                "for a customer asking for a person, so that check is listed as not run.",
+                "Call anyone. No model, no network, no vendor API. The files stay where "
+                "they are, and the statement says which files it read, by digest.",
+            ],
+        },
+    ]
+    return {
+        "slug": "meter",
+        "nav": "AI bill check",
+        "title": "Check an outcome-priced AI support bill",
+        "description": (
+            "Hold an AI support vendor's per-resolution invoice against your own helpdesk "
+            "records and contract, line by line, in a signed statement anyone can check."
+        ),
+        "h1": "Check an outcome-priced AI support bill, line by line",
+        "lede": (
+            "The vendor counts the resolutions it bills you for. fiduciary meter counts them "
+            "again from your own helpdesk records and contract, gives each line a verdict with "
+            "its reasons, and signs the result so an auditor, or the vendor, can check it."
+        ),
+        "sections": sections,
+        "steps": [
+            ("Install", "pip install interlock-fiduciary"),
+            ("See a sample month", "fiduciary meter demo --zendesk --out meter-demo"),
+            ("Lay out your exports", "fiduciary meter preset zendesk --out bill"),
+            (
+                "Build the signed statement",
+                "fiduciary meter run bill --key buyer.key --out statement",
+            ),
+            (
+                "Check it",
+                "fiduciary meter verify statement/statement.json --inputs bill --key <ed25519 key>",
+            ),
+        ],
+        "faq": [
+            (
+                "Does a model read the conversations?",
+                "No. Each verdict comes from fixed rules over the records and the contract's "
+                "terms, so the same files always give the same statement, byte for byte.",
+            ),
+            (
+                "Can the vendor dispute a verdict?",
+                "Yes, and that is the point of signing it. The vendor gets the statement and "
+                "the files, runs the same check, and sees each line's reasons. A reviewer can "
+                "overrule the meter on a sampled line, and the statement records who did.",
+            ),
+            (
+                "What does a counter-signature mean?",
+                "That a second party signed the statement's digest in a role: an auditor that "
+                "it checked it, a vendor that it received it. It says who signed, not that "
+                "they agree with every line.",
+            ),
+            (
+                "Which vendors does it read?",
+                "Any whose exports are CSV or JSON: a mapping file says which column is which. "
+                "Zendesk has a preset that lays out the files its exports produce.",
+            ),
+        ],
+        "app": ("Check the sample statement in your browser", "check.html"),
+    }
+
+
+def _proof_guide() -> Mapping[str, Any]:
+    """1.23.0: the proof runner, on the two frozen bundles and verdicts in ``vectors/proof``."""
+    proof = _arms()["proof"]
+    runner = proof["keys"]["runner"]
+
+    def side(pair: list[Any]) -> str:
+        expected, observed = pair
+        return f"expects {expected}, saw {', '.join(observed) or 'nothing'}"
+
+    rows = [
+        [
+            run["name"],
+            check["id"],
+            side(check["before"]),
+            side(check["after"]),
+            check["status"],
+        ]
+        for run in proof["runs"]
+        for check in run["checks"]
+    ]
+    overclaim = next(run for run in proof["runs"] if run["name"] == "overclaim")
+    sections: list[dict[str, Any]] = [
+        {
+            "h2": "What it checks",
+            "p": [
+                "Coding agents now open a large share of pull requests, and each one comes "
+                "with the agent's own account of what it did: the test it wrote failed before "
+                "the change and passes after it. Reading every diff does not scale, and a "
+                "second model's opinion is still an opinion.",
+                "fiduciary proof asks a change to carry its proof as a bundle: what it claims, "
+                "the commands that show it, and what each command should do before and after "
+                "the change. The runner rebuilds both commits from git in clean copies, runs "
+                "every command itself, never reads the agent's logs, and signs a verdict.",
+            ],
+        },
+        {
+            "h2": "Two changes that claim the same fix",
+            "p": [
+                "The demo repository has a slugify function that drops accented letters. Both "
+                "changes claim to fix it, and both report a test that failed before and passes "
+                "after. The honest one folds the accents. The other only edits a docstring and "
+                "adds a test that passed all along.",
+            ],
+            "table": {
+                "headers": ["Change", "Check", "Before the change", "After", "Status"],
+                "rows": rows,
+            },
+            "after": [
+                f"The second verdict is {overclaim['verdict']}. "
+                + " ".join(c["details"][0] for c in overclaim["checks"] if c["details"])
+            ],
+        },
+        {
+            "h2": "Check a verdict yourself",
+            "code": [
+                "pip install interlock-fiduciary",
+                "git clone https://github.com/crimsondevil0929/fiduciary && cd fiduciary",
+                "fiduciary proof demo --out proof-demo",
+                "fiduciary proof check vectors/proof/overclaim.verdict.json \\",
+                f"  --key {runner} \\",
+                "  --bundle vectors/proof/overclaim.bundle.json \\",
+                "  --replay --repo proof-demo/repo --allow-run",
+            ],
+            "p": [
+                "The demo builds the repository both bundles describe, commit for commit. The "
+                "check verifies the runner's signature, that the verdict was made for this "
+                "bundle, and with --replay runs every check again in clean copies and compares "
+                "the outcomes. A verdict edited to say verified fails both.",
+                "The check page below runs the parts a browser can: the signature, the "
+                "bundle's digest, and each check's status judged again from the outcomes "
+                "the verdict records. Running the checks again needs the repository and runs "
+                "its code, so it stays on the command line.",
+            ],
+        },
+        {
+            "h2": "Run it on your own repository",
+            "code": [
+                "fiduciary proof bundle --repo ~/code/app --base main~1 --head main \\",
+                "  --check 'repro={python} -m pytest -q tests/test_slug.py' \\",
+                "  --expect repro=fail,pass --env-file pyproject.toml --out change.json",
+                "fiduciary keygen runner.key",
+                "fiduciary proof verify change.json --repo ~/code/app --key runner.key \\",
+                "  --out proof --allow-run",
+            ],
+            "p": [
+                "bundle runs nothing. verify prints the commands and stops unless you pass "
+                "--allow-run, because they run on your machine with your permissions. They run "
+                "in clean copies of each commit; your working tree is never touched. It is not "
+                "a sandbox: run untrusted changes inside one.",
+            ],
+        },
+    ]
+    return {
+        "slug": "proof",
+        "nav": "Change proofs",
+        "title": "Check what a coding agent says its change does",
+        "description": (
+            "Run a change's claimed tests yourself, before and after, in clean copies of both "
+            "commits, and sign a verdict a reviewer can check offline."
+        ),
+        "h1": "Check what a coding agent says its change does",
+        "lede": (
+            "A change carries its claims and the commands that show them. fiduciary proof runs "
+            "each command itself on clean copies of both commits, compares what it sees with "
+            "what the author reported, and signs a verdict anyone can check."
+        ),
+        "sections": sections,
+        "steps": [
+            ("Install", "pip install interlock-fiduciary"),
+            ("See three changes judged", "fiduciary proof demo --out proof-demo"),
+            (
+                "Describe a change",
+                "fiduciary proof bundle --repo <repo> --base <a> --head <b> --out change.json",
+            ),
+            (
+                "Run it",
+                "fiduciary proof verify change.json --repo <repo> --key runner.key "
+                "--out proof --allow-run",
+            ),
+            ("Check the verdict", "fiduciary proof check proof/verdict.json --key <ed25519 key>"),
+        ],
+        "faq": [
+            (
+                "Does a model judge the change?",
+                "No. The runner runs the commands and compares exit codes with what the bundle "
+                "expects. The same bundle on the same commits gives the same verdict.",
+            ),
+            (
+                "Why run the check before the change?",
+                "A test that already passes without the change does not show the problem the "
+                "change claims to fix. The run before the change is what catches a test written "
+                "to pass.",
+            ),
+            (
+                "Is it a sandbox?",
+                "No. The commands run on your machine with your permissions, from clean copies "
+                "of the two commits. Run a change you do not trust inside a container or a VM.",
+            ),
+            (
+                "What does the verdict not cover?",
+                "Whether the claims are the right ones. A verified verdict means the commands "
+                "did what the bundle said they would, not that the change is good.",
+            ),
+        ],
+        "app": ("Check the sample verdicts in your browser", "check.html"),
+    }
+
+
+def _tool_page(nav: str, title: str, description: str, body: str, scripts: Sequence[str]) -> str:
+    """A page apart from its guide that runs a script (which no guide does), kept out of the
+    index: the browser checks."""
+    tags = "\n".join(f'<script src="../{_e(name)}"></script>' for name in scripts)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_e(title)} | Fiduciary</title>
+<meta name="description" content="{_e(description)}">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../guides.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../"><img src="../favicon.svg" width="20" height="20" alt="">Fiduciary</a>
+<nav aria-label="Guides"><a href="./">{_e(nav)}</a><a href="{REPO}">GitHub</a></nav>
+</div></header>
+<main><div class="wrap"><article>
+<span class="kicker">Check</span>
+<h1>{_e(title)}</h1>
+{body}
+</article></div></main>
+{tags}
+</body>
+</html>
+"""
+
+
+def _config(value: Mapping[str, Any]) -> str:
+    """A check page's settings, as JSON a ``<script>`` element can hold."""
+    text = json.dumps(value, separators=(",", ":")).replace("</", "<\\/")
+    return f'<script type="application/json" id="arm-config">{text}</script>'
+
+
+def meter_check_page() -> str:
+    """1.23.0: ``meter/check.html``, the browser check of an outcome statement (``meter.js``,
+    driven by ``armcheck.js``)."""
+    meter = _arms()["meter"]
+    body = f"""<p class="lede">Choose statement.json, and if you have them its sidecar
+(statement.cosign.json) and the input files it was built from. The page checks the signatures,
+each input file's digest, and that every verdict and total follows from the lines. Nothing
+leaves this page.</p>
+<p>No files to hand? Load the sample month from the guide, or a copy of it with one line
+changed to read confirmed, and see what fails.</p>
+<form id="arm-form">
+<p><input type="file" id="arm-files" multiple accept=".json,.csv"></p>
+<p><input type="text" id="arm-pin" size="60"
+  placeholder="ed25519:... the buyer's key (optional)"></p>
+<p><input type="text" id="arm-cosigner" size="60"
+  placeholder="auditor=ed25519:... a role that must have countersigned (optional)"></p>
+<p class="buttons"><button type="submit">Check</button>
+<button type="button" id="arm-sample">Load the sample</button>
+<button type="button" id="arm-changed">Load a changed copy</button></p>
+</form>
+<ul id="arm-result" class="checks" aria-live="polite"></ul>
+{_config({"arm": "meter", "files": meter["files"], "keys": meter["keys"]})}"""
+    return _tool_page(
+        "AI bill check",
+        "Check an outcome statement",
+        "Verify a fiduciary meter outcome statement and its counter-signatures in your browser.",
+        body,
+        ("signed.js", "meter.js", "armcheck.js"),
+    )
+
+
+def proof_check_page() -> str:
+    """1.23.0: ``proof/check.html``, the browser check of a proof verdict (``proof.js``, driven
+    by ``armcheck.js``)."""
+    proof = _arms()["proof"]
+    body = f"""<p class="lede">Choose verdict.json, and if you have them the bundle it was made
+for and the run logs. The page checks the runner's signature, that the verdict belongs to the
+bundle, and judges each check again from the outcomes the verdict records. Nothing leaves this
+page.</p>
+<p>No files to hand? Load either sample from the guide, or a copy of the overclaiming verdict
+edited to say verified, and see what fails.</p>
+<form id="arm-form">
+<p><input type="file" id="arm-files" multiple accept=".json,.log"></p>
+<p><input type="text" id="arm-pin" size="60"
+  placeholder="ed25519:... the runner's key (optional)"></p>
+<p class="buttons"><button type="submit">Check</button>
+<button type="button" id="arm-honest">Load the honest sample</button>
+<button type="button" id="arm-overclaim">Load the overclaiming sample</button>
+<button type="button" id="arm-changed">Load an edited copy</button></p>
+</form>
+<ul id="arm-result" class="checks" aria-live="polite"></ul>
+{_config({"arm": "proof", "keys": proof["keys"]})}"""
+    return _tool_page(
+        "Change proofs",
+        "Check a proof verdict",
+        "Verify a fiduciary proof verdict and the bundle it was made for in your browser.",
+        body,
+        ("signed.js", "proof.js", "armcheck.js"),
+    )
+
+
 GUIDES: Final[tuple[Mapping[str, Any], ...]] = (
     {
         "slug": "protect",
@@ -1145,7 +1592,7 @@ GUIDES: Final[tuple[Mapping[str, Any], ...]] = (
             {
                 "h2": "Add it to a workflow",
                 "code": [
-                    "- uses: crimsondevil0929/fiduciary@v1.22.1",
+                    "- uses: crimsondevil0929/fiduciary@v1.23.0",
                     "  id: fiduciary",
                     "  with:",
                     "    step: start",
@@ -1160,7 +1607,7 @@ GUIDES: Final[tuple[Mapping[str, Any], ...]] = (
                     "      --mcp-config ${{ steps.fiduciary.outputs.mcp-config }}",
                     "      --disallowedTools Bash",
                     "",
-                    "- uses: crimsondevil0929/fiduciary@v1.22.1",
+                    "- uses: crimsondevil0929/fiduciary@v1.23.0",
                     "  if: always()",
                     "  with:",
                     "    step: finish",
@@ -1232,6 +1679,8 @@ GUIDES: Final[tuple[Mapping[str, Any], ...]] = (
     _replays_guide(),
     _benchmarks_guide(),
     _chatbots_guide(),
+    _meter_guide(),
+    _proof_guide(),
 )
 """Each guide: its address, its words, and where it leads."""
 
@@ -1309,6 +1758,7 @@ th { font: 600 12px var(--mono); letter-spacing: .04em; text-transform: uppercas
 td { color: var(--ink-2); }
 td code { padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line);
   background: var(--page); color: var(--ink); white-space: nowrap; }
+td.nw { white-space: nowrap; }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 form input { font: 15px var(--sans); color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%;
@@ -1316,6 +1766,16 @@ form input { font: 15px var(--sans); color: var(--ink); background: var(--surfac
 form button { font: 600 15px var(--sans); padding: 11px 18px; border-radius: 11px; border: 0;
   background: var(--ink); color: var(--page); cursor: pointer; }
 #conform-result li { font: 13.5px/1.6 var(--mono); }
+.checks { list-style: none; padding: 0; }
+.checks li { font: 13.5px/1.6 var(--mono); padding: 6px 0 6px 12px;
+  border-left: 3px solid var(--line); }
+.checks li.pass { border-left-color: var(--accent); }
+.checks li.fail { border-left-color: #c2410c; color: var(--ink); }
+.checks li.note, .checks li.summary { border-left: 0; padding-left: 0; font-family: var(--sans); }
+.checks li.summary { font-weight: 600; color: var(--ink); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons button + button { background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); }
 """
 """The guides' stylesheet: the site's colors and type, for reading."""
 
@@ -1410,6 +1870,7 @@ def _section(section: Mapping[str, Any]) -> str:
     if "table" in section:
         table = section["table"]
         numeric = set(table.get("numeric", ()))
+        nowrap = set(table.get("nowrap", ()))
         head = "".join(
             f'<th class="num">{_e(col)}</th>' if i in numeric else f"<th>{_e(col)}</th>"
             for i, col in enumerate(table["headers"])
@@ -1419,6 +1880,8 @@ def _section(section: Mapping[str, Any]) -> str:
             + "".join(
                 f'<td class="num">{_e(str(cell))}</td>'
                 if i in numeric
+                else f'<td class="nw">{_prose(str(cell))}</td>'
+                if i in nowrap
                 else f"<td>{_prose(str(cell))}</td>"
                 for i, cell in enumerate(row)
             )

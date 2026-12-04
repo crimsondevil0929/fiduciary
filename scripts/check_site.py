@@ -9,6 +9,9 @@ against the ``charter.digest`` and ``pinned-keys.json`` beside it, exits as the 
 and ``report/verify.js``, run by Node with those pinned keys, fails no check on a bundle
 that verifies.
 
+The meter's and proof's sample files (1.23.0) pass ``report/meter.js`` and ``report/proof.js``
+under Node, and each check page loads only scripts that were built.
+
 And what a reader that runs no script gets (1.16.0): the front page is in the HTML (the
 headline, the three packages, the ``@gov.tool`` example and every workflow the run
 recorded); the head has a description, the canonical address, Open Graph and Twitter card
@@ -35,6 +38,7 @@ from fiduciary.bundle import TrustedKeys, verify_bundle
 from fiduciary.report import site as public
 
 HARNESS = Path(__file__).resolve().parent.parent / "tests" / "js" / "verify_vectors.cjs"
+ARMS = Path(__file__).resolve().parent.parent / "tests" / "js" / "arms_check.cjs"
 
 
 def _payload(index: Path) -> dict[str, Any]:
@@ -241,8 +245,72 @@ def _readable(site: Path, data: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _arms(site: Path, node: str | None) -> list[str]:
+    """1.23.0: the meter's and proof's check pages load scripts that were built, the scripts
+    are the package's own, and the sample files beside each page pass its browser checks
+    (run by Node over the built copies) and fail none."""
+    problems: list[str] = []
+    source = Path(__file__).resolve().parent.parent / "src" / "fiduciary" / "report"
+    for page in ("meter/check.html", "proof/check.html"):
+        text = (site / page).read_text(encoding="utf-8")
+        for name in re.findall(r'<script src="\.\./([^"]+)"', text):
+            built = site / name
+            if not built.is_file():
+                problems.append(f"{page}: loads {name}, which was not built")
+            elif built.read_bytes() != (source / name).read_bytes():
+                problems.append(f"{name}: not the package's own copy")
+    if node is None:
+        return problems
+    meter = site / "meter" / "sample"
+    proof = site / "proof" / "sample"
+    keys = json.loads(
+        re.search(  # type: ignore[union-attr]
+            r'id="arm-config">(.*?)</script>',
+            (site / "meter/check.html").read_text(encoding="utf-8"),
+        ).group(1)
+    )["keys"]
+    runner = json.loads(
+        re.search(  # type: ignore[union-attr]
+            r'id="arm-config">(.*?)</script>',
+            (site / "proof/check.html").read_text(encoding="utf-8"),
+        ).group(1)
+    )["keys"]["runner"]
+    runs = {
+        "meter/sample": [
+            "meter",
+            str(meter / "statement.json"),
+            *("--cosign", str(meter / "statement.cosign.json")),
+            *("--inputs", str(meter / "inputs"), "--pin", keys["buyer"]),
+            *("--cosigner", f"auditor={keys['auditor']}"),
+        ],
+        **{
+            f"proof/sample/{name}": [
+                "proof",
+                str(proof / f"{name}.verdict.json"),
+                *("--bundle", str(proof / f"{name}.bundle.json"), "--pin", runner),
+            ]
+            for name in ("honest", "overclaim")
+        },
+    }
+    for label, argv in runs.items():
+        done = subprocess.run(  # noqa: S603 - node and the repository's own harness
+            [node, str(ARMS), *argv], capture_output=True, text=True, check=False, timeout=120
+        )
+        if done.returncode != 0:
+            problems.append(f"{label}: the browser checks did not run: {done.stderr[:300]}")
+            continue
+        result = json.loads(done.stdout)
+        failing = [c["id"] for c in result["checks"] if c["status"] == "fail"]
+        opened = sorted(c["id"] for c in result["checks"] if c["status"] == "open")
+        if failing or opened not in (["replay"], ["logs", "replay"]):
+            problems.append(f"{label}: fails {failing}, leaves open {opened}")
+    print(f"{len(runs)} sample files checked through the meter's and proof's browser checks")
+    return problems
+
+
 def check(site: Path) -> list[str]:
     problems: list[str] = _readable(site, _payload(site / "index.html"))
+    problems += _arms(site, shutil.which("node"))
     browser: list[dict[str, Any]] = []
     expected = _expected(site)
     for item in expected:

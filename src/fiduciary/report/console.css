@@ -1028,6 +1028,12 @@ a.brand { color: inherit; text-decoration: none; }
 .lp-q { padding: 24px; }
 .lp-q h3 { font-size: 16px; line-height: 1.35; }
 .lp-q p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.lp-arms { border-top: 1px solid var(--line); }
+.ver-arms { margin-top: 14px; display: grid; gap: 8px; }
+.ver-arms .lp-links { flex-wrap: wrap; }
+.lp-arm { display: flex; flex-direction: column; gap: 14px; }
+.lp-arm p { margin-top: 0; flex: 1; }
+.lp-arm .lp-copy { align-self: flex-start; max-width: 100%; }
 .lp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .lp-stat { padding: 30px 24px 28px; display: flex; flex-direction: column; gap: 4px; }
 .lp-stat + .lp-stat { border-left: 1px solid var(--line); }

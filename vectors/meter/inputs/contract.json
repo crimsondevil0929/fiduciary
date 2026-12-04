@@ -1,0 +1,37 @@
+{
+  "name": "Synthetic example: Zendesk AI agents, 2026-10",
+  "note": "Synthetic data for a demonstration. No real customer, vendor or invoice.",
+  "vendor": "zendesk",
+  "period": {
+    "start": "2026-10-01T00:00:00Z",
+    "end": "2026-11-01T00:00:00Z"
+  },
+  "currency": "USD",
+  "outcomes": [
+    "verified_resolution",
+    "contained_resolution",
+    "assisted_escalation"
+  ],
+  "billable": [
+    "verified_resolution"
+  ],
+  "assumable": [],
+  "price_cents": {
+    "verified_resolution": 150
+  },
+  "assumed_billable": false,
+  "one_per_conversation": true,
+  "reopen_window_hours": 72,
+  "repeat_contact_window_hours": 72,
+  "contradicting_events": [
+    "refund",
+    "escalation",
+    "chargeback"
+  ],
+  "contradiction_window_hours": 168,
+  "human_request_billable": false,
+  "sample": {
+    "per_10000": 1000,
+    "seed": "zendesk-2026-10"
+  }
+}

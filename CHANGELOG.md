@@ -6,6 +6,62 @@ All notable changes to `interlock-fiduciary` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [1.23.0] - Unreleased
+
+Two more arms of the package, moved in from standalone prototypes: `fiduciary meter`, which
+checks an outcome-priced AI support bill against the buyer's own records, and `fiduciary
+proof`, which runs a code change's claimed checks again from clean copies of both commits.
+Each shares Fiduciary's signatures and nothing else. Requires `interlock-escrow>=1.12.0` as
+before; no Interlock or AgentGov change, and no change to the engine, the bundle format or
+any verdict of the agent proxy.
+
+### Added
+
+- **`fiduciary meter`** (from the standalone `fiduciary-meter` 0.5.2): `preset`, `check`,
+  `run`, `keygen`, `countersign`, `verify`, `packet`, `demo` and `ui`. It reads an AI
+  vendor's per-outcome invoice export, the helpdesk's conversations and events, and the
+  contract's terms; gives each billed line a verdict with its reasons; and signs a FIDU1
+  `outcome-statement` that rebuilds byte for byte from the same files. Counter-signatures
+  (FIDU1 `countersignature`) let an auditor, a vendor or the buyer sign a statement's digest
+  in a sidecar without changing it. `fiduciary meter ui` serves the workflow on the loopback
+  address only. Python API: `fiduciary.meter` (`load`, `reconcile`, `build_statement`,
+  `check_statement`, `countersign`, `verify_countersignatures` and the rest of its
+  `__all__`).
+- **`fiduciary proof`** (from the standalone `fiduciary-proof` 0.3.0): `keygen`, `bundle`,
+  `verify`, `range`, `check` and `demo`. A change carries a bundle (format
+  `fidproof/bundle/v1`, unchanged) of claims, commands and what each should do before and
+  after; the runner exports both commits with `git archive`, runs each command as an argument
+  list with a small fixed environment, compares outcomes with what the author reported, and
+  signs a FIDU1 `proof-verdict`. Nothing runs without `--allow-run`. `check --replay` runs
+  the bundle again and compares outcomes and verdict. Python API: `fiduciary.proof`.
+- **`fiduciary.signed`**, the one signing module both use: documents that carry their
+  signer (`issuer` beside `sig`), signed and checked through `fiduciary.fidu1`, strict
+  parsing, and key files in hex (as `fiduciary keygen` writes) or the prototypes' PKCS #8
+  PEM. Three FIDU1 types, `outcome-statement`, `countersignature` and `proof-verdict`, with
+  their domains.
+- **The site.** Guides at `/meter/` and `/proof/` (sitemap 12) with the frozen samples'
+  numbers, and two browser check pages, `meter/check.html` and `proof/check.html`, that
+  verify a statement and its counter-signatures, or a verdict and its bundle, with Web Crypto
+  (`report/signed.js`, `meter.js`, `proof.js`, `armcheck.js`). Each can load the sample files
+  or a tampered copy of them. The front page has a section for both, and the bundle verifier
+  points a dropped statement or verdict at the page that checks it.
+- **Vectors.** `vectors/meter/` and `vectors/proof/` hold files the prototypes made, under
+  test keys derived from fixed labels. The package must rebuild the statement and its
+  counter-signature byte for byte and replay both verdicts against a demo repository it
+  builds again, commit for commit (`tests/test_arm_vectors.py`).
+- `scripts/record_arms.py` writes what the two guides show (`report/arms.json`) from the
+  vectors, at no cost.
+
+### Changed
+
+- Spec: §3.4 lists the three new types; F3-6 amended (the longest signing input is now 91
+  bytes, from `FIDU1/outcome-statement/v1\n`); §10.12 to §10.14, F10-42 to F10-53, added.
+- The prototypes' commands are `fiduciary meter ...` and `fiduciary proof ...`; their key
+  files are hex seeds (`.key`), and the PEM files they wrote still sign under the same key id.
+  A statement records `fiduciary-meter` 0.5.2 and `outcome-rules/v2`, and a verdict
+  `fiduciary-proof` 0.3.0, the arms' own versions, so files the prototypes made still check.
+- The GitHub Action pins in the README, `docs/ci/agent.yml` and the CI guide point at v1.23.0.
+
 ## [1.22.1] - 2026-11-19
 
 The public site and the docs, with one correction to what the outbound check is said to catch.

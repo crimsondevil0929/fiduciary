@@ -18,6 +18,10 @@ Then it writes into the output directory:
   ``docs/``, drawn by ``scripts/make_social_card.py``), ``sitemap.xml`` and ``robots.txt``.
   The page's head carries its description, Open Graph tags and structured data, and its
   front page is written into it as HTML (``fiduciary.report.site``);
+- the meter's and proof's guides and their browser checks (1.23.0): ``meter/check.html`` and
+  ``proof/check.html``, the scripts they run (``signed.js``, ``meter.js``, ``proof.js``,
+  ``armcheck.js``), and the frozen sample files from ``vectors/`` beside each page, in
+  ``meter/sample/`` and ``proof/sample/``;
 - ``SHA256SUMS``: the SHA-256 of every other file, so a reader can pin the page and the
   bundles to this build (``sha256sum -c SHA256SUMS``).
 
@@ -36,9 +40,15 @@ from pathlib import Path
 from fiduciary import cli, report
 from fiduciary.report import guides, site
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import record_arms  # beside this script: the sample files' names
+
 PUBLIC = ("before.fidb", "after.fidb", "pinned-keys.json", "charter.digest", "report.md")
 CARD = Path(__file__).resolve().parent.parent / "docs" / site.CARD
 CONFORM_JS = Path(__file__).resolve().parent.parent / "src" / "fiduciary" / "report" / "conform.js"
+REPORT = Path(__file__).resolve().parent.parent / "src" / "fiduciary" / "report"
+VECTORS = Path(__file__).resolve().parent.parent / "vectors"
+ARM_SCRIPTS = ("signed.js", "meter.js", "proof.js", "armcheck.js")
 
 
 def build(out: Path) -> list[Path]:
@@ -69,6 +79,17 @@ def build(out: Path) -> list[Path]:
     # 1.22.0: the chatbot conformance lab's browser check, a page apart from its guide
     (out / "chatbots" / "check.html").write_text(guides.check_page(), encoding="utf-8")
     shutil.copyfile(CONFORM_JS, out / "conform.js")
+    # 1.23.0: the meter's and proof's browser checks, and the frozen sample files they load
+    (out / "meter" / "check.html").write_text(guides.meter_check_page(), encoding="utf-8")
+    (out / "proof" / "check.html").write_text(guides.proof_check_page(), encoding="utf-8")
+    for name in ARM_SCRIPTS:
+        shutil.copyfile(REPORT / name, out / name)
+    samples = {"meter": record_arms.METER_FILES, "proof": record_arms.PROOF_FILES}
+    for arm, sample in samples.items():
+        (out / arm / "sample").mkdir()
+        for name in sample:
+            shutil.copyfile(VECTORS / arm / name, out / arm / "sample" / name)
+    shutil.copytree(VECTORS / "meter" / "inputs", out / "meter" / "sample" / "inputs")
     (out / "robots.txt").write_text(site.robots(), encoding="utf-8")
     (out / "favicon.svg").write_text(site.favicon(), encoding="utf-8")
     shutil.copyfile(CARD, out / site.CARD)

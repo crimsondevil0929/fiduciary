@@ -23,7 +23,9 @@ interlock-fiduciary` brings both engines; each also works alone.
 > **Start here:** [protect the MCP servers your agent runs, in 60 seconds](#protect-the-mcp-servers-your-agent-runs-in-60-seconds) ·
 > [the live console](https://crimsondevil0929.github.io/fiduciary/) ·
 > [30-minute quickstart](https://github.com/crimsondevil0929/fiduciary/blob/main/docs/QUICKSTART.md) · [threat model](https://github.com/crimsondevil0929/fiduciary/blob/main/docs/THREAT_MODEL.md) ·
-> [how the three packages fit together](#start-here)
+> [how the three packages fit together](#start-here) ·
+> [check an AI support bill](#check-an-outcome-priced-ai-support-bill) ·
+> [check a coding agent's change](#check-what-a-coding-agents-change-claims)
 
 ## Protect the MCP servers your agent runs, in 60 seconds
 
@@ -296,14 +298,14 @@ write, with tools that can push, comment and read the job's secrets. `fiduciary 
 servers behind protected proxies for the length of the job, in a process of its own:
 
 ```yaml
-- uses: crimsondevil0929/fiduciary@v1.22.1
+- uses: crimsondevil0929/fiduciary@v1.23.0
   id: fiduciary
   with: { step: start, mcp-config: .github/agent-mcp.json, secrets: GITHUB_TOKEN }
   env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
 - uses: anthropics/claude-code-action@v1
   with:
     claude_args: --mcp-config ${{ steps.fiduciary.outputs.mcp-config }} --disallowedTools Bash
-- uses: crimsondevil0929/fiduciary@v1.22.1
+- uses: crimsondevil0929/fiduciary@v1.23.0
   if: always()
   with: { step: finish }
 ```
@@ -386,6 +388,62 @@ certification and not a clinical review; `fiduciary conform laws` lists the duti
 cannot show. The [chatbots page](https://crimsondevil0929.github.io/fiduciary/chatbots/)
 shows three stand-in chatbots run through it.
 
+## Check an outcome-priced AI support bill
+
+```bash
+fiduciary meter demo --zendesk --out meter-demo     # a synthetic month, judged and signed
+fiduciary meter preset zendesk --out bill           # lay out your own exports
+fiduciary meter check bill                          # how each file and column was read
+fiduciary meter keygen --out buyer.key
+fiduciary meter run bill --key buyer.key --out statement
+fiduciary meter verify statement/statement.json --inputs bill --key ed25519:<buyer key>
+```
+
+Another arm of the package, new in 1.23.0, for a buyer whose AI support vendor bills per
+outcome: a fee for each conversation it says its agent resolved. The vendor counts the
+outcomes it bills for. `fiduciary meter` counts them again from the buyer's own records: the
+invoice export, the helpdesk's conversations and events, and the contract's terms. Each
+billed line gets a verdict with its reasons (reopened within the window, refunded, a repeat
+contact, a type the contract does not bill, billed twice, not in the export, a price above
+the contract's), and the result is a signed FIDU1 `outcome-statement` that anyone holding the
+same files rebuilds byte for byte. An auditor or the vendor can countersign it without
+changing it, and `fiduciary meter packet` bundles what a vendor needs to check a dispute.
+
+On the synthetic Zendesk month in `vectors/meter/`, USD 36.50 of USD 162.50 is in dispute
+across 23 of 107 lines. The [meter page](https://crimsondevil0929.github.io/fiduciary/meter/)
+lists every one with its reason, and its [check page](https://crimsondevil0929.github.io/fiduciary/meter/check.html)
+verifies the statement and the auditor's counter-signature in your browser. It calls no model
+and opens no connection; `fiduciary meter ui` serves the same workflow as a page on your own
+machine. It judges whether the records support the bill, not whether an answer was good.
+More: [`docs/METER.md`](docs/METER.md), the [statement format](docs/METER_STATEMENT.md), and a
+[contract and dispute checklist](docs/METER_CHECKLIST.md) for buyers.
+
+## Check what a coding agent's change claims
+
+```bash
+fiduciary proof demo --out proof-demo     # one honest change and two that overclaim
+fiduciary proof bundle --repo ~/code/app --base main~1 --head main \
+  --check 'repro={python} -m pytest -q tests/test_slug.py' --expect repro=fail,pass \
+  --env-file pyproject.toml --out change.json
+fiduciary proof keygen --out runner.key
+fiduciary proof verify change.json --repo ~/code/app --key runner.key --out proof --allow-run
+fiduciary proof check proof/verdict.json --key ed25519:<runner key> --bundle change.json
+```
+
+A third arm, new in 1.23.0. A change carries its proof as a bundle: what it claims, the
+commands that show it, and what each should do before and after the change. `fiduciary
+proof` rebuilds both commits from git in clean copies, runs every command itself, compares
+what it sees with what the author reported, and signs a FIDU1 `proof-verdict`. A test that
+already passes without the change is caught: it does not show the problem the change claims
+to fix. `check --replay` runs a bundle again and compares outcomes, so a false verdict signed
+with a fresh key fails. Nothing runs without `--allow-run`, and it is not a sandbox: the
+commands run with your permissions.
+
+The [proof page](https://crimsondevil0929.github.io/fiduciary/proof/) shows two changes that
+claim the same fix, and its [check page](https://crimsondevil0929.github.io/fiduciary/proof/check.html)
+verifies their signed verdicts in your browser. More: [`docs/PROOF.md`](docs/PROOF.md) and the
+[bundle and verdict formats](docs/PROOF_FORMAT.md).
+
 ## Start here
 
 **See the whole stack working:** <https://crimsondevil0929.github.io/fiduciary/>. Eight
@@ -401,6 +459,18 @@ operator. It is three packages:
 | **Fiduciary** (this repository) | [`interlock-fiduciary`](https://pypi.org/project/interlock-fiduciary/) | Who may do what, and who approved each exception. Signed mandates, 2-of-3 quorum warrants, the approvals console, governed MCP tools, and audit bundles anyone can verify offline. **Start here** to put the stack in front of an agent: it installs the other two. |
 | [Interlock](https://github.com/crimsondevil0929/interlock) | [`interlock-escrow`](https://pypi.org/project/interlock-escrow/) | Does what this write actually changed satisfy policy? It stages the write, measures it, commits it once or puts it back, and delivers outbound calls exactly once. Each change is measured in one of four ways: **T** inside a transaction, **P** as the system's own plan, **V** predicted then read back, **R** the request only. |
 | [AgentGov](https://github.com/crimsondevil0929/agentgov) | [`interlock-agentgov`](https://pypi.org/project/interlock-agentgov/) | May this scope spend this amount? Spend and rate ledgers across a delegation tree, circuit breakers, ARC1 receipts, and reconciliation of a system's own log against them. |
+
+`interlock-fiduciary` also carries three arms that use none of the agent proxy, only its
+signatures (FIDU1), each with a signed result anyone can check offline or in a browser:
+
+| Arm | Command | What it checks | Signed result |
+|---|---|---|---|
+| Chatbot law tests (1.22.0) | `fiduciary conform` | A chatbot's replies against the clauses of ten chatbot laws | `conformance` report |
+| Outcome meter (1.23.0) | `fiduciary meter` | An AI vendor's per-outcome bill against the buyer's own records and contract | `outcome-statement`, and `countersignature` |
+| Change proofs (1.23.0) | `fiduciary proof` | A code change's claims, by running its commands before and after in clean copies | `proof-verdict` |
+
+Each is also a Python API (`fiduciary.conform`, `fiduciary.meter`, `fiduciary.proof`), and
+none imports Interlock, the store or AgentGov's ledger: a test holds each to that.
 
 **What it costs:** a write through the stack adds about 2 ms on SQLite, 5 to 7 ms on
 Kubernetes and FHIR, and about 30 ms on PostgreSQL, most of it round trips. Reads add
@@ -1361,6 +1431,14 @@ signing inputs, a chain of records, and invalid documents, each with the error i
 fail with. `scripts/make_vectors.py` regenerates them, and the tests require them
 unchanged. An implementation in another language that reproduces them reads and signs
 FIDU1 as this one does.
+
+`vectors/meter/` and `vectors/proof/` hold the files the standalone meter and proof
+prototypes made before they moved into this package: an outcome statement with its inputs and
+an auditor's counter-signature, and two change bundles with their signed verdicts, all under
+test keys derived from fixed labels. `tests/test_arm_vectors.py` requires the package to
+rebuild the statement byte for byte and to replay both verdicts. `tests/test_site_arms.py`
+runs the site's browser checks (`report/meter.js`, `report/proof.js`) under Node over the same
+files, clean and tampered, and holds them to the Python verifiers.
 
 `vectors/fidu1/bundles/` holds golden audit bundles, each with the verdict it must reach
 (`index.json`). They are recorded rather than generated, because a bundle is stamped by the

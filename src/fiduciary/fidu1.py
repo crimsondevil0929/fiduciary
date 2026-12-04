@@ -78,11 +78,17 @@ DOMAINS: Final[Mapping[str, bytes]] = {
         "record",
         "bundle",
         "conformance",
+        "outcome-statement",
+        "countersignature",
+        "proof-verdict",
     )
 }
 """Each document type's signing domain (§3.4). None is a prefix of another,
 and none begins ``ARC1/`` or ``ILOK1/`` (F3-5). ``conformance`` (1.22.0) signs a chatbot
-conformance run's report (:mod:`fiduciary.conform`)."""
+conformance run's report (:mod:`fiduciary.conform`). ``outcome-statement`` and
+``countersignature`` (1.23.0) sign the meter's statements and the second parties' signatures
+of them (:mod:`fiduciary.meter`), and ``proof-verdict`` (1.23.0) signs proof's verdicts
+(:mod:`fiduciary.proof`): documents that carry their signer (:mod:`fiduciary.signed`)."""
 
 MAX_DOMAIN: Final = 32
 MAX_SIGNING_INPUT: Final = MAX_DOMAIN + 64

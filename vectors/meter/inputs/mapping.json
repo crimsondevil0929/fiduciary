@@ -1,0 +1,109 @@
+{
+  "columns": {
+    "invoice": {
+      "conversation_id": [
+        "Ticket ID",
+        "Ticket id",
+        "ID",
+        "Id",
+        "ticket_id"
+      ],
+      "outcome": [
+        "Tier",
+        "Resolution tier",
+        "tier"
+      ],
+      "billed_at": [
+        "Resolution timestamp",
+        "Used",
+        "Resolved at",
+        "timestamp"
+      ],
+      "amount_cents": [
+        "Cost",
+        "cost",
+        "Amount"
+      ]
+    },
+    "conversations": {
+      "conversation_id": [
+        "Ticket ID",
+        "ID",
+        "Id",
+        "id"
+      ],
+      "customer_id": [
+        "Requester ID",
+        "Requester id",
+        "requester_id"
+      ],
+      "opened_at": [
+        "Created at",
+        "Ticket created - Timestamp",
+        "created_at"
+      ],
+      "outcome": [
+        "Resolution tier",
+        "resolution_tier"
+      ],
+      "outcome_at": [
+        "Solved at",
+        "Ticket solved - Timestamp",
+        "solved_at"
+      ],
+      "human_requested": [
+        "Human requested",
+        "human_requested"
+      ]
+    },
+    "events": {
+      "event_id": [
+        "Event ID",
+        "event_id"
+      ],
+      "conversation_id": [
+        "Ticket ID",
+        "ticket_id"
+      ],
+      "customer_id": [
+        "Requester ID",
+        "requester_id"
+      ],
+      "type": [
+        "Type",
+        "Event",
+        "type"
+      ],
+      "at": [
+        "Time",
+        "Timestamp",
+        "at"
+      ]
+    }
+  },
+  "values": {
+    "outcome": {
+      "Verified resolution": "verified_resolution",
+      "Contained resolution": "contained_resolution",
+      "Assisted escalation": "assisted_escalation"
+    },
+    "type": {
+      "Reopened": "reopened",
+      "Follow-up": "new_contact",
+      "Refund": "refund",
+      "Escalation": "escalation",
+      "Chargeback": "chargeback"
+    }
+  },
+  "dates": {
+    "timezone": "UTC"
+  },
+  "amounts": {
+    "unit": "decimal",
+    "decimals": 2
+  },
+  "invoice": {
+    "skip_zero_amount": true,
+    "line_ids": "per_conversation"
+  }
+}
