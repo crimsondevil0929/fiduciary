@@ -51,9 +51,9 @@ _BENCH: Final = {
 
 COPY: Final[dict[str, Any]] = {
     "badge": {
-        "version": "1.22",
-        "text": "New: test a chatbot against ten chatbot laws",
-        "href": "chatbots/",
+        "version": "1.23",
+        "text": "New: check an AI support bill, line by line",
+        "href": "meter/",
     },
     "headline": "Let AI agents change real systems. Keep only the changes you approved.",
     "lede": (

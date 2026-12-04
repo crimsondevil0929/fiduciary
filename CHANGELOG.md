@@ -6,7 +6,7 @@ All notable changes to `interlock-fiduciary` are recorded here. The format follo
 
 ## [Unreleased]
 
-## [1.23.0] - Unreleased
+## [1.23.0] - 2026-12-04
 
 Two more arms of the package, moved in from standalone prototypes: `fiduciary meter`, which
 checks an outcome-priced AI support bill against the buyer's own records, and `fiduciary
@@ -61,6 +61,10 @@ any verdict of the agent proxy.
   A statement records `fiduciary-meter` 0.5.2 and `outcome-rules/v2`, and a verdict
   `fiduciary-proof` 0.3.0, the arms' own versions, so files the prototypes made still check.
 - The GitHub Action pins in the README, `docs/ci/agent.yml` and the CI guide point at v1.23.0.
+- The front page's release badge reads 1.23 and links to `/meter/`; it had stayed at 1.22, so
+  the live page looked unreleased after the merge. A test now holds the badge to the
+  package's version.
+- The benchmarks page recorded again, on this release.
 
 ## [1.22.1] - 2026-11-19
 

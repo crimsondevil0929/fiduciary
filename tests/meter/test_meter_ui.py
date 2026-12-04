@@ -161,12 +161,34 @@ def test_cross_site_requests_are_refused(page: ui.MeterUI) -> None:
     assert raw(page, "OPTIONS", base + "api/run")[0] == 405
 
 
+def declared_only(
+    server: ui.MeterUI, path: str, length: int, headers: dict[str, str]
+) -> tuple[int, bytes]:
+    """A POST that declares a body of ``length`` bytes and sends none of it.
+
+    The server refuses an oversize body from its Content-Length alone and closes without
+    reading it. Sending the body as well races that close: on macOS a socket closed with
+    unread data resets, and the client's send fails before it can read the reply."""
+    connection = http.client.HTTPConnection("127.0.0.1", port(server), timeout=10)
+    connection.putrequest("POST", path, skip_host=True, skip_accept_encoding=True)
+    for name, value in {
+        "Host": f"127.0.0.1:{port(server)}",
+        **headers,
+        "Content-Length": str(length),
+    }.items():
+        connection.putheader(name, value)
+    connection.endheaders()
+    response = connection.getresponse()
+    data = response.read()
+    connection.close()
+    return response.status, data
+
+
 def test_an_oversize_upload_gets_413(page: ui.MeterUI) -> None:
+    """The 413 comes from the declared length, before a byte of the body is read."""
     base = "/" + page.url.split("/", 3)[3]
     headers = {"X-Fidmeter-UI": "1", "Content-Type": "application/octet-stream"}
-    status, _, text = raw(
-        page, "POST", base + "api/file?name=invoice.csv", b"x" * (256 * 1024 + 1), headers
-    )
+    status, text = declared_only(page, base + "api/file?name=invoice.csv", 256 * 1024 + 1, headers)
     assert status == 413 and b"at most" in text
     assert not (page.session.folder / "invoice.csv").exists()
     status, _, _ = raw(page, "POST", base + "api/file?name=../escape.csv", b"a", headers)

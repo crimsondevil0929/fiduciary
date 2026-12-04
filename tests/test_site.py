@@ -258,3 +258,15 @@ def test_the_chatbots_guide_and_its_check_page() -> None:
     assert "Regulation (EU) 2024/1689" in page
     check = guides.check_page()
     assert '<script src="../conform.js"></script>' in check and "noindex" in check
+
+
+def test_the_front_page_badge_names_this_release() -> None:
+    """1.23.0: the hero's badge says what is new in this release. It stayed at 1.22 after
+    1.23.0 merged, so the live page looked a release behind; the badge's version is the
+    package's major and minor version, and it links to a page the site has."""
+    import fiduciary
+    from fiduciary.report.guides import GUIDES
+
+    badge = site.COPY["badge"]
+    assert badge["version"] == ".".join(fiduciary.__version__.split(".")[:2])
+    assert badge["href"] in {f"{g['slug']}/" for g in GUIDES}
