@@ -29,6 +29,21 @@ PACKS = (
     "saas",
     "supply_chain",
 )
+METER = (
+    "cli",
+    "cosign",
+    "disputes",
+    "explain",
+    "packet",
+    "presets",
+    "records",
+    "report",
+    "rules",
+    "statement",
+    "synth",
+    "tables",
+)
+PROOF = ("bundle", "cli", "demo", "local", "runner", "summary", "verdict")
 MODULES = (
     "attest.py",
     "report/__init__.py",
@@ -68,6 +83,11 @@ MODULES = (
     "conform/cli.py",
     "conform/standins.py",
     "conform/targets.py",
+    # 1.23.0: the outcome meter and the proof runner, and the module both sign with
+    "signed.py",
+    *(f"meter/{name}.py" for name in METER),
+    "meter/ui/server.py",
+    *(f"proof/{name}.py" for name in PROOF),
 )
 """Where the demo's, the reports' and the SDK's words are written."""
 
@@ -213,13 +233,19 @@ def test_names_is_not_the_verb_for_everything() -> None:
 def test_no_markdown_is_left_in_a_string() -> None:
     """The console draws text, not Markdown. (``report/__init__.py`` writes ``report.md``,
     ``init.py`` a deployment's ``README.md`` and ``ci.py`` a job's summary, which are Markdown,
-    so they are the files this rule skips.)"""
+    so they are the files this rule skips; and, since 1.23.0, the meter's statement, dispute
+    summary, packet and Zendesk guide, each written as a Markdown file.)"""
     rule = re.compile(r"\*\*\w|\w\*\*")
-    found = [
-        f"{f}:{n}: {s!r}"
-        for f, n, s in CORPUS
-        if f not in ("report/__init__.py", "init.py", "ci.py") and rule.search(s)
-    ]
+    markdown = (
+        "report/__init__.py",
+        "init.py",
+        "ci.py",
+        "meter/disputes.py",
+        "meter/packet.py",
+        "meter/presets.py",
+        "meter/report.py",
+    )
+    found = [f"{f}:{n}: {s!r}" for f, n, s in CORPUS if f not in markdown and rule.search(s)]
     assert not found, "\n".join(found)
 
 

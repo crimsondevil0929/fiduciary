@@ -1,6 +1,6 @@
 [project]
 name = "interlock-fiduciary"
-version = "1.22.1"
+version = "1.23.0"
 description = "Signed mandates, quorum warrants and offline compliance proofs over Interlock and AgentGov."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -103,6 +103,13 @@ ignore = ["S101"]
 # every value is a bound parameter.
 "src/fiduciary/sqlite.py" = ["S608"]
 "src/fiduciary/postgres.py" = ["S608"]
+# Proof (1.23.0) runs git, and a bundle's own commands once a person passes --allow-run: each
+# as an argument list, never through a shell, with a small fixed environment. Running them is
+# what it is for (S603, S607); its tests build the repositories they run against.
+"src/fiduciary/proof/*.py" = ["S603", "S607"]
+"tests/proof/*.py" = ["S101", "S105", "S106", "S311", "S608", "S603", "S607"]
+# The meter's page test opens its own loopback address and nothing else (S310).
+"tests/meter/test_meter_ui.py" = ["S101", "S105", "S106", "S311", "S608", "S310"]
 
 [tool.mypy]
 python_version = "3.11"

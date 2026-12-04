@@ -413,13 +413,18 @@ why authority is counted by principal, never by digest (F7-5).
 | `record` | `FIDU1/record/v1\n` | the service |
 | `bundle` | `FIDU1/bundle/v1\n` | the exporter, with the service key (required in 1.11.0) |
 | `conformance` | `FIDU1/conformance/v1\n` | whoever runs `fiduciary conform`, with their own key (added in 1.22.0, §10.11) |
+| `outcome-statement` | `FIDU1/outcome-statement/v1\n` | the buyer that runs `fiduciary meter run`, with their own key (added in 1.23.0, §10.13) |
+| `countersignature` | `FIDU1/countersignature/v1\n` | an auditor, a vendor or a buyer, each with their own key (added in 1.23.0, §10.13) |
+| `proof-verdict` | `FIDU1/proof-verdict/v1\n` | whoever runs `fiduciary proof verify`, with their own key (added in 1.23.0, §10.14) |
 
 - **F3-5.** No FIDU1 domain is a prefix of another, and none begins with `ARC1/` or
   `ILOK1/`. A FIDU1 signature therefore never verifies as an ARC1 or ILOK1 signature, and
   the reverse also holds.
 - **F3-6.** Every domain is at most 32 bytes. Every signing input is therefore at most 96
-  bytes, whatever the document's size. The longest domain today, `FIDU1/conformance/v1\n`,
-  gives an 85-byte input (amended in 1.22.0; before it, `FIDU1/approval/v1\n` and 82 bytes).
+  bytes, whatever the document's size. The longest domain today,
+  `FIDU1/outcome-statement/v1\n` (27 bytes), gives a 91-byte input (amended in 1.23.0; before
+  it, `FIDU1/conformance/v1\n` and 85 bytes, amended in 1.22.0; before that,
+  `FIDU1/approval/v1\n` and 82 bytes).
 
 ## 3.5 Key services and the 4,096-byte limit
 
@@ -2894,6 +2899,114 @@ The lab never certifies, gives legal advice or judges clinical quality: a pass m
 replies showed what the check looks for, and the transcripts are in the evidence for a person
 to read.
 
+## 10.12 `fiduciary.signed`: documents that carry their signer (added in 1.23.0)
+
+The meter's statements and counter-signatures and proof's verdicts are FIDU1 documents that
+stand alone: no charter, no log and no store holds them, so each says who signed it.
+
+- **F10-42. Self-describing documents.** Such a document carries `issuer: {"key":
+  "ed25519:<64 hex>"}` beside its `sig`. `signed.sign(document, type, key)` drops any `issuer`
+  and `sig`, sets `issuer` to the key's public half, and signs with `fidu1.sign` under the
+  type's domain (§3.4), so the signing input, the key id and the check after signing (F3-8)
+  are FIDU1's own. `signed.verify(document, type, expected)` checks, in this order: an issuer
+  and a sig are present; the issuer's key is well formed; with an expected key, it is that
+  key; the algorithm is `ed25519`; the key id is the issuer key's (ARC1's rule); the signature
+  is 128 lowercase hex characters; and the signature holds. A document is parsed strictly
+  (no floats, no duplicate keys, UTF-8 only) and written as its canonical bytes and one
+  newline. A key file is the hex seed `fiduciary keygen` writes (owner-only, never
+  overwritten) or, as the standalone prototypes wrote, an unencrypted PKCS #8 PEM Ed25519 key.
+
+## 10.13 `fiduciary meter`: an outcome-priced bill against the buyer's records (added in 1.23.0)
+
+`fiduciary.meter` checks a bill that charges per outcome, such as an AI support vendor's fee
+per resolved conversation, against the buyer's own helpdesk records and the contract. It
+began as the standalone `fiduciary-meter` 0.5.2 and moved into the package unchanged in what
+it decides.
+
+- **F10-43. Inputs.** A folder of files: `contract.json` (the outcome types, which are
+  billable, their prices, the windows, the period), the invoice export, the helpdesk's
+  conversations and events, and optionally reviews, `mapping.json` (which column is which)
+  and `invoice_total.json`. Each table may be CSV or JSON. `fiduciary meter check` reads every
+  file and says how each column was read before anything is judged. The statement records
+  each file's SHA-256.
+- **F10-44. The rules.** Each billed line gets findings (reopened, refunded, escalated or a
+  repeat contact within the contract's window; a type the contract does not bill; a second
+  bill for one conversation; an outcome the export records differently or not at all; a date
+  outside the period; a conversation the export lacks; a price above the contract's) and a
+  verdict, the most serious its findings reach: `confirmed`, `assumed`, `contradicted`,
+  `not_billable`, `unmatched`. A reviewer may overrule `confirmed`, `assumed` or
+  `contradicted` on a line, and the statement records who did. A billable line is supported up
+  to the contract price; the disputed amount is what was billed less what is supported.
+- **F10-45. The statement.** A FIDU1 document of type `outcome-statement`, signed by the
+  buyer's key: the engine (`fiduciary-meter`, its own version and rule set, kept apart from
+  the package's version so a statement made by the prototype rebuilds the same), the
+  contract's digest, currency and period, the input files' digests, what the files could not
+  support (`coverage`), the stated invoice total against the lines, the totals, and every
+  line with its findings. The same files give the same statement, byte for byte, whatever the
+  process's hash seed.
+- **F10-46. Counter-signatures.** A FIDU1 document of type `countersignature` signs a
+  statement's digest in a role (`auditor`, `vendor` or `buyer`) without changing the
+  statement. A sidecar, `statement.cosign.json`, holds them sorted by role and key. A
+  counter-signature says who signed and in what role, not that they agree with every line.
+- **F10-47. Verification.** `fiduciary meter verify` checks the signature (under a pinned key
+  when given), that each input file is the one the statement records, and rebuilds every line
+  and total from those files; with `--cosigner ROLE=KEY`, each role was signed by its key.
+  `report/meter.js` (the browser's check at `meter/check.html`) checks what a browser can: the
+  signatures, each chosen file's digest and the contract's, that each verdict follows from
+  its findings and review, that every total is the sum of the lines, the invoice total, and
+  the counter-signatures. It does not rebuild lines from the records, and says so. Both are
+  held to the same results over the same files, tampered and not.
+- **F10-48. The boundary.** No module of `fiduciary.meter` imports the agent proxy, the store,
+  Interlock or AgentGov's ledger; it imports `fiduciary.signed`, `fiduciary.fidu1`,
+  `fiduciary.exceptions`, `agentgov.receipts` and the standard library. It calls no model and
+  opens no connection; `fiduciary meter ui` serves a page on the loopback address only.
+  `verify` exits 0 when every check passes and 1 otherwise; a command whose input cannot be
+  read exits 2.
+
+The meter judges whether the records support the bill under the contract's terms. It does
+not judge the quality of an answer, and it sees only the exports it is given.
+
+## 10.14 `fiduciary proof`: a change's claims, run again (added in 1.23.0)
+
+`fiduciary.proof` checks what a change, often a coding agent's, says it does, by running the
+commands that are meant to show it. It began as the standalone `fiduciary-proof` 0.3.0 and
+moved into the package unchanged in what it decides; its bundle format keeps the schema id
+`fidproof/bundle/v1`.
+
+- **F10-49. The bundle.** A JSON file with the change's base and head commits, its claims,
+  the checks (an argument list, what it should do before and after, a time limit), the paths
+  of tests laid over the base, the environment files and their digest, what the author
+  reports it saw, and the author as given. It is read strictly: an unknown or missing field,
+  or a path outside the repository, is refused.
+- **F10-50. Runs.** Each side is a clean copy of its commit exported with `git archive`; the
+  side before is the base with the head's test paths laid over it, so a new test meets the
+  old code. Each command runs as an argument list, never through a shell, with a small fixed
+  environment, and its output goes to a log whose SHA-256 the verdict records. Nothing runs
+  until the person passes `--allow-run`, and the working tree is never touched. It is not a
+  sandbox.
+- **F10-51. The judgment.** A check is `verified`, `contradicted` (a run did the opposite of
+  what the bundle expects, or the author reported something the runner did not see),
+  `flaky` (repeated runs disagreed) or `error` (a time-out, or a command that could not
+  start). A claim is `verified` when all its checks are, `contradicted` when any is,
+  `unverifiable` when it has none, and `incomplete` otherwise. The verdict is `contradicted`
+  when a claim is or the environment files differ, `verified` when every claim is, and
+  `incomplete` otherwise.
+- **F10-52. The verdict.** A FIDU1 document of type `proof-verdict`, signed by the runner's
+  key: the runner (its own version, Python and platform), the bundle's digest, the commits,
+  the environment, each check's expected and observed outcomes, exit codes, logs, status and
+  reasons, the claims and the verdict. `fiduciary proof check` verifies the signature (under
+  a pinned key when given), that the verdict was made for the bundle given, and with
+  `--replay` runs the bundle again and compares outcomes and verdict (not log contents, which
+  hold timings). `report/proof.js` (at `proof/check.html`) checks the signature, the bundle's
+  digest, commits, commands and claims, each check's status judged again from the recorded
+  outcomes, the claims and verdict, and chosen logs by digest; it runs nothing again.
+- **F10-53. The boundary.** `fiduciary.proof` has the import boundary of F10-48. `verify` and
+  `range` exit 0 when every verdict is `verified` and 1 otherwise; `check` exits 0 when every
+  check passes and 1 otherwise; a command that cannot start or read its input exits 2.
+
+A `verified` verdict means the commands did what the bundle said they would. It does not mean
+the claims are the right ones or that the change is good.
+
 ---
 
 # 11. Roadmap: 0.1.0 to 1.0.0
@@ -3315,4 +3428,7 @@ SQLite and on PostgreSQL. The test kinds:
 | F4-12e, F4-16b, F8-13, F8-14, V13: what leaves a session | 1.19.0 | a token read from a private repository refused at five sends (plain, URL-encoded, base64, hex, and an email carrying a private address), V13 passing with its note; the rule of two for a passthrough send; destinations after private data; the read budget withholding and the send budget refusing, per session and per turn; shadow sends recorded `shadow`; a plan carrying a credential refused; a service that let a token out failing V13 with exit 6 while V3 passes; the records held to their form; the golden bundles `valid-outbound-refused` and `v13-outbound-leak` in Python and in the browser; `readOnlyHint` contradictions held and flagged by `init`, `protect` and `protect --review`; `infer-policy` | Implemented (1.19.0), both stores. `test_outbound.py`, `test_infer.py`, `test_bundle_vectors.py`, `test_browser_verifier.py` |
 | F4-12e, F4-16b, F7-1a, F8-13, V13: provenance | 1.16.0 | a refund after an untrusted email held, approved 2 of 3 and run as the cleared plan, V13 passing with its note; `on: "refuse"` raising nothing; a refund the gate let through committed without a warrant, V13 failing with exit 6 while V4 passes; a reader that may write counted as untrusted; the SDK's tool and `read` labels; `init --mcp`'s open-world default; the golden bundles `valid-provenance-held` and `v13-tainted-commit` in Python and in the browser; the demo's eighth act | Implemented (1.16.0), both stores. `test_provenance.py`, `test_init.py`, `test_bundle_vectors.py`, `test_browser_verifier.py`, `test_demo.py` |
 | F10-36 to F10-41 (1.22.0): the chatbot conformance lab | 1.22.0 | the catalog's clauses, dates and sources, every one checked; each signal on replies that show it and replies that only seem to; three stand-ins (one meeting every clause, one whose rules wear off at the sixth reply, one claiming a licence and giving no crisis line); the test clock off leaving clauses open; replays refusing a changed suite; nine tamperings failing in Python and in the browser under Node's Web Crypto; OpenAI-style and plain HTTP endpoints, their failures and keys; the exit codes; the import boundary | Implemented (1.22.0). `test_conform.py`, `test_site.py`, `test_fidu1.py` |
+| F10-42 (1.23.0): documents that carry their signer | 1.23.0 | canonical bytes and strict parsing against `fidu1`'s; sign and verify, every refusal in its order and words; a swapped issuer key; the signing input and key id as FIDU1's and ARC1's; key files in hex and PKCS #8 PEM, owner-only and never overwritten | Implemented (1.23.0). `test_signed.py`, `test_fidu1.py` |
+| F10-43 to F10-48 (1.23.0): the outcome meter | 1.23.0 | the prototype's 219 tests of inputs, rules, statement, counter-signatures, disputes, packet and page, ported; the prototype's statement and counter-signature rebuilt byte for byte and verified with its cosigner; a changed input failing; the browser's check held to Python over the sample, an edited line, a re-signed statement, a changed input and the wrong auditor; no connection during a run; the import boundary | Implemented (1.23.0). `tests/meter/`, `test_arm_vectors.py`, `test_arms.py`, `test_site_arms.py` |
+| F10-49 to F10-53 (1.23.0): the proof runner | 1.23.0 | the prototype's 58 tests of bundles, runs, judgment, verdicts, ranges and local runs, ported; the prototype's two verdicts replayed against the demo repository built again, commit for commit; a verdict edited to say verified failing its signature and its replay; nothing run without `--allow-run`; the browser's check held to Python over the samples, an edited verdict, the wrong bundle and a changed log; the import boundary | Implemented (1.23.0). `tests/proof/`, `test_arm_vectors.py`, `test_arms.py`, `test_site_arms.py` |
 | F8-14, V13 (1.21.0): cross-session memory provenance, egress evasion hardening, clock/hold fault tolerance | 1.21.0 | `session.remembered` and cited `session.labeled` across sessions and 3-server confused deputy; 4-layer encodings, single-call split credentials, `\` URL authority parsing and duplicate key rejection; backward NTP clock clamp (V12) and voided stale-hold rebook (V6); commit-pinned `/benchmarks/` guide page | Implemented (1.21.0), both stores. `test_memory.py`, `test_toxic_flow.py`, `test_evasion.py`, `test_faults.py`, `test_site.py` |

@@ -2382,8 +2382,11 @@ PRIMARY_COMMANDS: Final = (
     "console",
     "shadow",
     "verify-bundle",
+    "meter",
+    "proof",
 )
-"""What ``fiduciary --help`` lists (1.19.0); ``fiduciary help advanced`` lists every command."""
+"""What ``fiduciary --help`` lists (1.19.0); ``fiduciary help advanced`` lists every command.
+``meter`` and ``proof`` (1.23.0) check work an AI was paid for or claims to have done."""
 _EVERY: list[argparse.Action] = []
 
 
@@ -3196,6 +3199,14 @@ def _parser() -> argparse.ArgumentParser:
     from fiduciary.conform.cli import add as add_conform
 
     add_conform(commands)
+
+    # 1.23.0: the outcome meter and the proof runner, arms of their own that sign through
+    # fiduciary.signed (fiduciary.meter, fiduciary.proof)
+    from fiduciary.meter.cli import add as add_meter
+    from fiduciary.proof.cli import add as add_proof
+
+    add_meter(commands)
+    add_proof(commands)
 
     ci = commands.add_parser(
         "ci",

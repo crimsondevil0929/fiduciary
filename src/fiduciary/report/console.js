@@ -1404,6 +1404,17 @@
       h("div", { class: "lp-flow", "aria-hidden": "true" },
         h("span", null, f[0]), h("i"), h("span", { class: "lp-fiduciary" }, mark("fiduciary", 16), f[1]), h("i"), h("span", { class: "lp-interlock" }, mark("interlock", 16), f[2]), h("i"), h("span", { class: "lp-agentgov" }, mark("agentgov", 16), f[3]), h("i"), h("span", null, f[4]))));
   }
+  // The meter and proof (1.23.0): each with its command, its guide and its browser check.
+  function armsSection() {
+    var X = C.arms;
+    if (!X) return null;
+    return h("section", { class: "lp-sec lp-arms", id: "arms" }, h("div", { class: "wrap" },
+      lpHead(X),
+      h("div", { class: "lp-faq" }, X.items.map(function (x) {
+        return h("article", { class: "lp-card lp-q lp-arm" }, h("h3", null, x.title), h("p", null, x.text), copyChip(x.command),
+          h("div", { class: "lp-links" }, h("a", { href: x.guide }, X.links[0]), h("a", { href: x.check }, X.links[1])));
+      }))));
+  }
   var STEP_ICONS = ["layers", "gate", "shield", "check", "key"];
   function loopSection() {
     var L = C.loop;
@@ -1451,7 +1462,7 @@
     view = "run"; use(firstWorkflow()); TAB = null; setRoute(); render(); window.scrollTo(0, 0);
   }
   function home() {
-    return h("main", { id: "home", class: "lp" }, hero(), numbersSection(), doorsSection(), stackSection(), loopSection(), faqSection(), closingSection());
+    return h("main", { id: "home", class: "lp" }, hero(), numbersSection(), doorsSection(), stackSection(), armsSection(), loopSection(), faqSection(), closingSection());
   }
   function siteFooter() {
     var F = C.footer;
@@ -2309,7 +2320,21 @@
     recordedBundles().forEach(function (b) { if ((b.att && b.att.bundle.sha256 === sha) || (b.customer && b.customer.sha256 === sha)) found = b; });
     return found;
   }
+  // A signed statement or verdict dropped here (1.23.0) is not a bundle: say which page checks it.
+  var SIGNED_ELSEWHERE = { "outcome-statement": ["an outcome statement from fiduciary meter", "meter/check.html"], countersignatures: ["the counter-signatures of an outcome statement", "meter/check.html"], "proof-verdict": ["a proof verdict from fiduciary proof", "proof/check.html"] };
+  function signedElsewhere(name, u8) {
+    if (!/\.json$/i.test(name)) return false;
+    var doc = null;
+    try { doc = JSON.parse(new TextDecoder("utf-8").decode(u8)); } catch (e) { doc = null; }
+    var known = doc && doc.v === "FIDU1" && SIGNED_ELSEWHERE[doc.type];
+    VER.name = name; VER.busy = false; VER.server = null; VER.browser = null; VER.recorded = null; VER.sha = null;
+    VER.error = known ? name + " is " + known[0] + ", not an audit bundle. " + (SITE ? "Check it in your browser at " + known[1] + "." : "Check it with fiduciary " + (doc.type === "proof-verdict" ? "proof check." : "meter verify."))
+      : name + " is not an audit bundle (.fidb).";
+    render();
+    return true;
+  }
   function verifyBytes(name, u8) {
+    if (signedElsewhere(name, u8)) return;
     VER.name = name; VER.size = u8.length; VER.busy = true; VER.error = null; VER.server = null; VER.browser = null; VER.recorded = null; VER.sha = null; render();
     var jobs = [];
     if (subtle()) jobs.push(digestHex("SHA-256", u8).then(function (sha) { VER.sha = sha; VER.recorded = findRecorded(sha); }));
@@ -2367,7 +2392,10 @@
     var pins = LIVE.on ? pinForm() : staticPins();
     var left = h("div", { class: "card pad ver-in" }, dz, pins);
     var right = h("div", { class: "card pad ver-list" }, h("div", { class: "side-label" }, LIVE.on ? "Bundles beside the console" : "Bundles this run recorded"), picks);
-    return h("section", { id: "verify" }, h("div", { class: "wrap" }, head, h("div", { class: "ver-grid" }, left, right),
+    var others = SITE && C.arms ? h("div", { class: "card pad ver-arms" }, h("div", { class: "side-label" }, "Also checked in your browser"),
+      h("p", { class: "small ink2" }, "Outcome statements from fiduciary meter and proof verdicts from fiduciary proof are signed files, not bundles. Each has a page that checks it with Web Crypto, with sample files to load."),
+      h("div", { class: "lp-links" }, C.arms.items.map(function (x) { return h("a", { href: x.check }, x.title); }))) : null;
+    return h("section", { id: "verify" }, h("div", { class: "wrap" }, head, h("div", { class: "ver-grid" }, left, right), others,
       VER.busy ? h("div", { class: "card pad", style: "margin-top:14px" }, busyLine("Verifying " + (VER.name || "the bundle") + "…")) : null,
       errorLine(VER.error), !VER.busy && (VER.server || VER.browser || VER.recorded) ? verifyResult() : null));
   }

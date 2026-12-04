@@ -221,6 +221,44 @@ COPY: Final[dict[str, Any]] = {
             ],
         },
     ],
+    "arms": {
+        "kicker": "Also in the package",
+        "title": "Check a bill, and check a change",
+        "lede": (
+            "Two tools that share Fiduciary's signatures but not its agent proxy. Each reads "
+            "files you already have, gives every line or claim a verdict with its reasons, and "
+            "signs the result so someone else can check it offline."
+        ),
+        "items": [
+            {
+                "key": "meter",
+                "title": "An AI support bill, against your own records",
+                "text": (
+                    "fiduciary meter holds a per-resolution invoice against your helpdesk's "
+                    "records and the contract, line by line. In the sample month it finds "
+                    "USD 36.50 of USD 162.50 in dispute, each line with its reason, in a "
+                    "statement an auditor or the vendor can countersign."
+                ),
+                "command": "fiduciary meter demo --zendesk --out meter-demo",
+                "guide": "meter/",
+                "check": "meter/check.html",
+            },
+            {
+                "key": "proof",
+                "title": "A coding agent's change, run again from scratch",
+                "text": (
+                    "fiduciary proof runs the tests a change says it fixed, before and after, "
+                    "in clean copies of both commits, and compares what it sees with what the "
+                    "agent reported. In the sample it catches a change whose new test passed "
+                    "all along, though its author reported a failure before the fix."
+                ),
+                "command": "fiduciary proof demo --out proof-demo",
+                "guide": "proof/",
+                "check": "proof/check.html",
+            },
+        ],
+        "links": ["Read the guide", "Check a sample in your browser"],
+    },
     "flow": [
         "agent tool call",
         "mandate",
@@ -348,6 +386,8 @@ COPY: Final[dict[str, Any]] = {
             ["Incident replays", "replays/"],
             ["Benchmarks and limits", "benchmarks/"],
             ["Chatbot law tests", "chatbots/"],
+            ["AI bill check", "meter/"],
+            ["Change proofs", "proof/"],
         ],
         "read": [
             ["Quickstart", REPO + "fiduciary/blob/main/docs/QUICKSTART.md"],
@@ -655,6 +695,20 @@ def _stack(c: Mapping[str, Any], versions: Mapping[str, str], mark: _Marks) -> s
     )
 
 
+def _arms(c: Mapping[str, Any]) -> str:
+    """1.23.0: the meter and proof, each with its command, its guide and its browser check."""
+    x = c["arms"]
+    guide, check = x["links"]
+    cards = "".join(
+        f'<article class="lp-card lp-q lp-arm"><h3>{_e(item["title"])}</h3>'
+        f'<p>{_e(item["text"])}</p>{_copy_chip(item["command"])}<div class="lp-links">'
+        f'<a href="{_e(item["guide"])}">{_e(guide)}</a>'
+        f'<a href="{_e(item["check"])}">{_e(check)}</a></div></article>'
+        for item in x["items"]
+    )
+    return _section("lp-sec lp-arms", "arms", f'{_head(x)}<div class="lp-faq">{cards}</div>')
+
+
 def _loop(c: Mapping[str, Any]) -> str:
     loop, steps = c["loop"], ""
     last = len(c["loop"]["steps"]) - 1
@@ -754,6 +808,7 @@ def front_page(data: Mapping[str, Any]) -> str:
         + _numbers(COPY, n, _ran(data))
         + _doors(COPY)
         + _stack(COPY, _versions(data), mark)
+        + _arms(COPY)
         + _loop(COPY)
         + _faq(COPY)
         + _closing(COPY, mark)

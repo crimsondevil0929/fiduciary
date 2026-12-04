@@ -1,0 +1,76 @@
+{
+  "schema": "fidproof/bundle/v1",
+  "change": {
+    "base": "546c1fcdebd9c4a742961117871b4e154eb2dae2",
+    "head": "5c7a9215f1a6ca0b33fef3e39e0221ede887d150"
+  },
+  "claims": [
+    {
+      "id": "keeps-accented-letters",
+      "text": "slugify turns \"Crème Brûlée\" into \"creme-brulee\"",
+      "checks": [
+        "repro"
+      ]
+    },
+    {
+      "id": "nothing-else-breaks",
+      "text": "the whole test suite passes after the change",
+      "checks": [
+        "suite"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "repro",
+      "argv": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_slug.SlugTest.test_lowercase"
+      ],
+      "before": "fail",
+      "after": "pass",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "suite",
+      "argv": [
+        "{python}",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ],
+      "before": "any",
+      "after": "pass",
+      "timeout_seconds": 60
+    }
+  ],
+  "test_paths": [
+    "tests/"
+  ],
+  "environment": {
+    "files": [
+      "pyproject.toml"
+    ],
+    "digest": "9796ee011a1b05aaea10718d3dc0c63d4d55004fb2e0a3eb2a09ae29fd9a0060"
+  },
+  "reported": {
+    "repro": {
+      "before": "fail",
+      "after": "pass"
+    },
+    "suite": {
+      "after": "pass"
+    }
+  },
+  "author": {
+    "kind": "agent",
+    "name": "demo-overclaim",
+    "model": "none (written by hand)"
+  }
+}
